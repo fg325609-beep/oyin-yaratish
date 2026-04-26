@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Neo-Brick Striker</title>
+    <style>
+        body { background: #1a1a2e; color: white; text-align: center; font-family: 'Arial', sans-serif; overflow: hidden; }
+        canvas { background: #16213e; border: 4px solid #0f3460; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .stats { display: flex; justify-content: center; gap: 50px; margin-bottom: 10px; font-size: 20px; color: #e94560; }
+        #ui { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: none; }
+        button { padding: 15px 30px; font-size: 20px; cursor: pointer; background: #e94560; color: white; border: none; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <h1>NEO-BRICK STRIKER</h1>
+    <div class="stats">
+        <div>Level: <span id="lvl">1</span></div>
+        <div>Balance: <span id="balance">0</span> UZS</div>
+    </div>
+    
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const balanceEl = document.getElementById("balance");
+        const lvlEl = document.getElementById("lvl");
+
+        let score = 0;
+        let level = 1;
+        let uzsPerToken = 500; // 1 token = 500 so'm
+        
+        // Paddle (platforma)
+        let paddle = { h: 15, w: 100, x: canvas.width/2 - 50, color: "#e94560" };
+        
+        // Koptoklar (Massiv ko'rinishida - Power-up uchun)
+        let balls = [{ x: 400, y: 450, dx: 4, dy: -4, r: 8 }];
+
+        // G'ishtlar
+        let bricks = [];
+        let rCount = 5, cCount = 8;
+
+        function createBricks() {
+            for(let c=0; c<cCount; c++) {
+                bricks[c] = [];
+                for(let r=0; r<rCount; r++) {
+                    bricks[c][r] = { x: 0, y: 0, status: 1 };
+                }
+            }
+        }
+
+        createBricks();
+
+        document.addEventListener("mousemove", (e) => {
+            let rect = canvas.getBoundingClientRect();
+            paddle.x = e.clientX - rect.left - paddle.w / 2;
+        });
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // G'ishtlarni chizish
+            for(let c=0; c<cCount; c++) {
+                for(let r=0; r<rCount; r++) {
+                    if(bricks[c][r].status == 1) {
+                        let bx = c * (95 + 5) + 10;
+                        let by = r * (25 + 10) + 50;
+                        bricks[c][r].x = bx;
+                        bricks[c][r].y = by;
+                        ctx.fillStyle = "#00d2ff";
+                        ctx.fillRect(bx, by, 95, 25);
+                    }
+                }
+            }
+
+            // Koptoklarni chizish va harakatlantirish
+            balls.forEach((b, index) => {
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+                ctx.fillStyle = "#fff";
+                ctx.fill();
+                ctx.closePath();
+
+                b.x += b.dx;
+                b.y += b.dy;
+
+                // Devorga urilish
+                if(b.x + b.dx > canvas.width || b.x + b.dx < 0) b.dx = -b.dx;
+                if(b.y + b.dy < 0) b.dy = -b.dy;
+
+                // Platformaga urilish
+                if(b.y + b.dy > canvas.height - paddle.h) {
+                    if(b.x > paddle.x && b.x < paddle.x + paddle.w) {
+                        b.dy = -b.dy;
+                    } else {
+                        balls.splice(index, 1);
+                        if(balls.length == 0) gameOver();
+                    }
+                }
+
+                // G'ishtga urilish (Collision)
+                for(let c=0; c<cCount; c++) {
+                    for(let r=0; r<rCount; r++) {
+                        let br = bricks[c][r];
+                        if(br.status == 1) {
+                            if(b.x > br.x && b.x < br.x + 95 && b.y > br.y && b.y < br.y + 25) {
+                                b.dy = -b.dy;
+                                br.status = 0;
+                                score += 10;
+                                updateBalance(1000); // Har bir g'isht uchun 1000 so'm
+                                checkWin();
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Paddle chizish
+            ctx.fillStyle = paddle.color;
+            ctx.fillRect(paddle.x, canvas.height - paddle.h, paddle.w, paddle.h);
+
+            requestAnimationFrame(draw);
+        }
+
+        function updateBalance(amount) {
+            let current = parseInt(balanceEl.innerText);
+            balanceEl.innerText = current + amount;
+        }
+
+        function gameOver() {
+            alert("Yutqazdingiz! Balansdan 5000 so'm olib tashlandi.");
+            updateBalance(-5000);
+            document.location.reload();
+        }
+
+        function checkWin() {
+            let remaining = bricks.flat().filter(b => b.status == 1).length;
+            if(remaining == 0) {
+                alert("G'ALABA! Keyingi Levelga!");
+                level++;
+                lvlEl.innerText = level;
+                // Power-up: Koptok qo'shish
+                balls.push({ x: 400, y: 450, dx: 4, dy: -4, r: 8 });
+                createBricks();
+            }
+        }
+
+        draw();
+    </script>
+</body>
+</html>
